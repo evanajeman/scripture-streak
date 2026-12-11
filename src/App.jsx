@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, Flame, ChevronLeft, ChevronRight, CheckCircle2, Bookmark, Library, RotateCcw, Sparkles } from "lucide-react";
+import { BookOpen, Flame, ChevronLeft, ChevronRight, CheckCircle2, Bookmark, Library, RotateCcw, Sparkles, UserRound, Users } from "lucide-react";
+import AccountPanel from "./components/AccountPanel";
+import { supabase } from "./lib/supabase";
 import { collections, chapterCount } from "./data/catalog";
 import { getStreak, loadProgress, markRead, savePlace } from "./lib/progress";
 
@@ -8,6 +10,8 @@ const slug = name => name.toLowerCase().replaceAll(" ", "-");
 
 export default function App() {
   const [progress, setProgress] = useState(loadProgress);
+  const [session, setSession] = useState(null);
+  const [cloudReady, setCloudReady] = useState(false);
   const [screen, setScreen] = useState("home");
   const [collectionId, setCollectionId] = useState("book-of-mormon");
   const [book, setBook] = useState("1 Nephi");
@@ -25,6 +29,41 @@ export default function App() {
   const [quizComplete, setQuizComplete] = useState(false);
   const [quizPassed, setQuizPassed] = useState(false);
   const [savedSelection, setSavedSelection] = useState([]);
+
+  useEffect(() => {
+    if (!supabase) { setCloudReady(false); return; }
+    let active = true;
+    supabase.auth.getSession().then(async ({data}) => {
+      if (!active) return;
+      const current = data.session;
+      setSession(current);
+      if (current?.user) {
+        const {data:row} = await supabase.from("reading_progress").select("progress").eq("user_id",current.user.id).maybeSingle();
+        if (!active) return;
+        if (row?.progress) {
+          localStorage.setItem("scripture-streak-progress-v1", JSON.stringify(row.progress));
+          setProgress(row.progress);
+        } else {
+          await supabase.from("reading_progress").upsert({user_id:current.user.id,progress:loadProgress()});
+        }
+        setCloudReady(true);
+      } else setCloudReady(false);
+    });
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,next) => {
+      setSession(next);
+      if (!next) setCloudReady(false);
+    });
+    return () => { active=false; subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !session?.user || !cloudReady) return;
+    supabase.from("reading_progress").upsert({
+      user_id:session.user.id,
+      progress,
+      updated_at:new Date().toISOString()
+    }).then(({error}) => { if (error) console.error("Cloud progress sync failed:",error.message); });
+  }, [progress,session?.user?.id,cloudReady]);
 
   const collection = collections.find(c => c.id === collectionId);
   const count = chapterCount(collectionId, book);
@@ -135,9 +174,10 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar">
       <button className="brand" onClick={() => {clearQuiz();setScreen("home");}}><span className="brand-mark"><BookOpen size={21}/></span><span>Scripture <b>Streak</b></span></button>
-      <div className="streak-pill"><Flame size={18} fill="currentColor"/><b>{streak}</b><span>day streak</span></div>
+      <div className="top-actions"><div className="streak-pill"><Flame size={18} fill="currentColor"/><b>{streak}</b><span>day streak</span></div><button className="top-action" onClick={() => setScreen("account")}><Users size={16}/> Friends</button><button className="top-action" onClick={() => setScreen("account")}><UserRound size={16}/> {session ? "Account" : "Sign in"}</button></div>
     </header>
     <main>
+      {screen === "account" && <AccountPanel onClose={() => setScreen("home")} onSession={next => { setSession(next); if (!next) setCloudReady(false); else setCloudReady(false); }} />}
       {screen === "home" && <section className="home-screen">
         <div className="welcome"><div className="eyebrow">YOUR DAILY SCRIPTURE HABIT</div><h1>Small readings.<br/><em>Steady growth.</em></h1><p>Make time for scripture, one day at a time.</p><button className="primary large" onClick={() => setScreen("collections")}><BookOpen size={18}/> Start reading <ChevronRight size={18}/></button></div>
         <div className="stats-grid">
