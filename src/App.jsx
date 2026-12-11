@@ -3,7 +3,7 @@ import { BookOpen, Flame, ChevronLeft, ChevronRight, CheckCircle2, Bookmark, Lib
 import AccountPanel from "./components/AccountPanel";
 import { supabase } from "./lib/supabase";
 import { collections, chapterCount } from "./data/catalog";
-import { getStreak, loadProgress, markRead, savePlace } from "./lib/progress";
+import { getStreak, loadProgress, markRead, savePlace, mergeProgress } from "./lib/progress";
 
 const BOM_DATA = "https://raw.githubusercontent.com/jonnyjackson26/bom-editions/main/public/data/en/1920";
 const slug = name => name.toLowerCase().replaceAll(" ", "-");
@@ -33,22 +33,7 @@ export default function App() {
   useEffect(() => {
     if (!supabase) { setCloudReady(false); return; }
     let active = true;
-    supabase.auth.getSession().then(async ({data}) => {
-      if (!active) return;
-      const current = data.session;
-      setSession(current);
-      if (current?.user) {
-        const {data:row} = await supabase.from("reading_progress").select("progress").eq("user_id",current.user.id).maybeSingle();
-        if (!active) return;
-        if (row?.progress) {
-          localStorage.setItem("scripture-streak-progress-v1", JSON.stringify(row.progress));
-          setProgress(row.progress);
-        } else {
-          await supabase.from("reading_progress").upsert({user_id:current.user.id,progress:loadProgress()});
-        }
-        setCloudReady(true);
-      } else setCloudReady(false);
-    });
+    supabase.auth.getSession().then(({data}) => { if (active) setSession(data.session); });
     const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,next) => {
       setSession(next);
       if (!next) setCloudReady(false);
@@ -73,8 +58,9 @@ export default function App() {
       if (!active) return;
       if (error) { console.error("Could not load cloud progress:",error.message); setCloudReady(true); return; }
       if (row?.progress) {
-        localStorage.setItem("scripture-streak-progress-v1",JSON.stringify(row.progress));
-        setProgress(row.progress);
+        const merged = mergeProgress(loadProgress(),row.progress);
+        localStorage.setItem("scripture-streak-progress-v1",JSON.stringify(merged));
+        setProgress(merged);
       } else { await supabase.from("reading_progress").upsert({user_id:session.user.id,progress:loadProgress()}); }
       if (active) setCloudReady(true);
     })();
