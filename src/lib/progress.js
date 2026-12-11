@@ -28,3 +28,10 @@ export function getStreak(state) {
   while (days.has(fmt(cursor))) { count++; cursor.setDate(cursor.getDate() - 1); }
   return count;
 }
+
+export function replaceLocalProgress(progress) {
+  const safe = progress && Array.isArray(progress.days) && progress.places && typeof progress.places === "object"
+    ? progress : { days: [], places: {} };
+  localStorage.setItem(KEY, JSON.stringify(safe));
+  return safe;
+}
