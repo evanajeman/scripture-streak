@@ -1,8 +1,18 @@
+import { createClient } from "@supabase/supabase-js";
+
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed." });
   if (!process.env.OPENAI_API_KEY) return res.status(503).json({ error: "Quiz service is not configured yet." });
+  const authorization = req.headers.authorization || "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  if (!token || !supabaseUrl || !supabaseAnonKey) return res.status(401).json({ error: "Sign in to take a meaning quiz." });
+  const authClient = createClient(supabaseUrl, supabaseAnonKey);
+  const { data: authData, error: authError } = await authClient.auth.getUser(token);
+  if (authError || !authData?.user) return res.status(401).json({ error: "Your session expired. Sign in again." });
   const body = req.body || {};
   const verses = Array.isArray(body.verses) ? body.verses : [];
   if (!body.reference || verses.length < 1 || verses.length > 4) return res.status(400).json({ error: "Choose between one and four verses." });
