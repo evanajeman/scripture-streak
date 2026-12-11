@@ -24,8 +24,8 @@ export default async function handler(req, res) {
     const parsed = JSON.parse(data.choices?.[0]?.message?.content || "{}");
     const questions = parsed.questions;
     if (!Array.isArray(questions) || questions.length !== verses.length || questions.some(q =>
-      typeof q.question !== "string" || !Array.isArray(q.options) || q.options.length !== 4 ||
-      !Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex > 3 || typeof q.explanation !== "string"
+      typeof q.question !== "string" || !Array.isArray(q.options) || q.options.length !== 4 || q.options.some(option => typeof option !== "string") ||
+      !Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex > 3 || typeof q.explanation !== "string" || typeof q.verseReference !== "string"
     )) return res.status(502).json({ error: "Quiz provider returned an invalid question set." });
     return res.status(200).json({ questions });
   } catch { return res.status(500).json({ error: "Unable to create the quiz right now." }); }
