@@ -8,9 +8,7 @@ An independent React + Vite scripture-reading app.
 2. Clone this repository.
 3. Run `npm install`, then `npm run dev`.
 
-For the quiz API locally, run `npx vercel dev` after adding `OPENAI_API_KEY`
-to a local `.env` file. Do not commit that file. Build the frontend with
-`npm run build`.
+For the full app locally, create a local `.env` file from `.env.example` and fill in the required values. Run `npx vercel dev` to use the server-side quiz endpoint. Do not commit `.env`. Build the frontend with `npm run build`.
 
 ## Current implementation
 
@@ -20,7 +18,7 @@ to a local `.env` file. Do not commit that file. Build the frontend with
 - Book of Mormon 1920 edition chapter text loaded from the Book of Mormon Editions Project, sourced from BYU OpenScripture.
 - King James Version chapter text loaded from bible-api.com.
 - Meaning-based multiple-choice quiz: one question per selected verse, four options, explanations, scoring, and retry of missed questions.
-- Browser-local reading place and daily streak tracking.
+- Reading place and daily streak tracking stored locally when signed out, with merge-and-sync to the signed-in user account.
 
 ## Configure quiz generation
 
@@ -28,8 +26,9 @@ The meaning quiz uses the OpenAI API from a server-side Vercel function at `/api
 
 1. Create an API key with an adult's help if needed.
 2. Add `OPENAI_API_KEY` to Vercel's **server-side** Environment Variables.
-3. Optionally set `OPENAI_MODEL` (defaults to `gpt-4o-mini`).
-4. Redeploy.
+3. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` for server-side session validation, plus `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the browser. Follow [SUPABASE-SETUP.md](./SUPABASE-SETUP.md).
+4. Optionally set `OPENAI_MODEL` (defaults to `gpt-4o-mini`).
+5. Redeploy.
 
 Never put the key in frontend code, a `VITE_*` variable, or a committed file. Generated questions can still make mistakes; compare answers with the verse.
 
@@ -41,7 +40,7 @@ Automated tests and complete end-to-end verification remain outstanding.
 
 ## Data and privacy
 
-Until account sync is implemented, reading progress is stored only in this browser's local storage. Clearing browser data can erase it. No account system or friend features are active yet.
+When signed out, reading progress is stored only in this browser's local storage and can be erased by clearing browser data. When signed in and Supabase is configured, progress syncs to the account. Friend discovery exposes only usernames and display names; there is no direct messaging, public email, or location sharing.
 
 ## Scripture data attribution
 
