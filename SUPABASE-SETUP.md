@@ -6,6 +6,8 @@
 4. In your hosting provider's environment variables, add:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
+   - `SUPABASE_URL` (same project URL, for the quiz API)
+   - `SUPABASE_ANON_KEY` (same public anon/publishable key, for server-side session validation)
 5. Redeploy the app.
 
 The public anon key is intended for browser use only because Row Level Security protects the tables. Never put a Supabase service-role key in frontend code or GitHub.
