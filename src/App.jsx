@@ -65,6 +65,21 @@ export default function App() {
     }).then(({error}) => { if (error) console.error("Cloud progress sync failed:",error.message); });
   }, [progress,session?.user?.id,cloudReady]);
 
+  useEffect(() => {
+    if (!supabase || !session?.user) { setCloudReady(false); return; }
+    let active = true;
+    (async () => {
+      const {data:row,error} = await supabase.from("reading_progress").select("progress").eq("user_id",session.user.id).maybeSingle();
+      if (!active) return;
+      if (error) { console.error("Could not load cloud progress:",error.message); setCloudReady(true); return; }
+      if (row?.progress) {
+        localStorage.setItem("scripture-streak-progress-v1",JSON.stringify(row.progress));
+        setProgress(row.progress);
+      } else { await supabase.from("reading_progress").upsert({user_id:session.user.id,progress:loadProgress()}); }
+      if (active) setCloudReady(true);
+    })();
+    return () => { active=false; };
+  }, [session?.user?.id]);
   const collection = collections.find(c => c.id === collectionId);
   const count = chapterCount(collectionId, book);
   const streak = getStreak(progress);
