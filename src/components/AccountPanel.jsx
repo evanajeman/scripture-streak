@@ -12,6 +12,7 @@ export default function AccountPanel({ onClose, onSession }) {
   const [searchName,setSearchName] = useState("");
   const [profile,setProfile] = useState(null);
   const [connections,setConnections] = useState([]);
+  const [reminders,setReminders] = useState([]);
   const [profiles,setProfiles] = useState({});
   const [message,setMessage] = useState("");
   const [busy,setBusy] = useState(false);
@@ -28,13 +29,15 @@ export default function AccountPanel({ onClose, onSession }) {
 
   async function loadSocial(user) {
     if (!supabase || !user) return;
-    const [{data:me},{data:rows,error}] = await Promise.all([
+    const [{data:me},{data:rows,error},{data:reminderRows}] = await Promise.all([
       supabase.from("profiles").select("id,username,display_name").eq("id",user.id).maybeSingle(),
-      supabase.from("friend_connections").select("id,sender_id,recipient_id,status,created_at").or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`).order("created_at",{ascending:false})
+      supabase.from("friend_connections").select("id,sender_id,recipient_id,status,created_at").or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`).order("created_at",{ascending:false}),
+      supabase.from("friend_reminders").select("id,sender_id,message,created_at,read_at").eq("recipient_id",user.id).order("created_at",{ascending:false}).limit(20)
     ]);
     if (error) { setMessage(error.message); return; }
     setProfile(me);
     setConnections(rows || []);
+    setReminders(reminderRows || []);
     const ids=[...new Set((rows||[]).map(r=>r.sender_id===user.id?r.recipient_id:r.sender_id))];
     if(ids.length){
       const {data:people}=await supabase.from("profiles").select("id,username,display_name").in("id",ids);
@@ -94,8 +97,12 @@ export default function AccountPanel({ onClose, onSession }) {
     setMessage(error ? error.message : "Reminder sent.");
     setBusy(false);
   }
+  async function markReminderRead(id) {
+    const {error}=await supabase.from("friend_reminders").update({read_at:new Date().toISOString()}).eq("id",id).eq("recipient_id",session.user.id);
+    if(error) setMessage(error.message); else setReminders(old=>old.map(r=>r.id===id?{...r,read_at:new Date().toISOString()}:r));
+  }
   async function signOut() {
-    await supabase.auth.signOut(); setSession(null); setProfile(null); setConnections([]); onSession?.(null);
+    await supabase.auth.signOut(); setSession(null); setProfile(null); setConnections([]); setReminders([]); onSession?.(null);
   }
   if(!supabaseConfigured) return <section className="account-panel"><button className="back-link" onClick={onClose}><ArrowLeft size={16}/> Back</button><h1>Account setup needed</h1><p className="muted">Add the Supabase project URL and public anon key to the deployment environment before accounts and friends can be used.</p><p>See <b>SUPABASE-SETUP.md</b> in the GitHub repository.</p></section>;
 
@@ -117,6 +124,10 @@ export default function AccountPanel({ onClose, onSession }) {
       <div className="social-card"><h2><Users size={19}/> Friend requests</h2>
         {connections.filter(c=>c.status==="pending"&&c.recipient_id===session.user.id).length===0 && <p className="muted">No incoming requests.</p>}
         {connections.filter(c=>c.status==="pending"&&c.recipient_id===session.user.id).map(c=><div className="friend-row" key={c.id}><span><b>{profiles[c.sender_id]?.display_name||profiles[c.sender_id]?.username||"Reader"}</b><small>@{profiles[c.sender_id]?.username}</small></span><div><button className="icon-action" aria-label="Accept request" onClick={()=>updateRequest(c.id,"accepted")}><Check size={17}/></button><button className="icon-action danger" aria-label="Decline request" onClick={()=>updateRequest(c.id,"declined")}><X size={17}/></button></div></div>)}
+      </div>
+      <div className="social-card"><h2><Bell size={19}/> Reading reminders</h2>
+        {reminders.length===0 && <p className="muted">No reminders yet.</p>}
+        {reminders.map(r=><div className="friend-row" key={r.id}><span><b>{r.message}</b><small>{profiles[r.sender_id]?.display_name||profiles[r.sender_id]?.username||"A friend"} · {new Date(r.created_at).toLocaleString()}</small></span>{!r.read_at && <button className="text-button" onClick={()=>markReminderRead(r.id)}>Mark read</button>}</div>)}
       </div>
       <div className="social-card"><h2><Users size={19}/> Friends</h2>
         {connections.filter(c=>c.status==="accepted").length===0 && <p className="muted">Your accepted friends will appear here.</p>}
