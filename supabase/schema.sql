@@ -110,3 +110,37 @@ end;
 $$;
 
 grant execute on function public.send_friend_reminder(uuid) to authenticated;
+
+-- Prevent clients from changing who a friendship/reminder belongs to.
+create or replace function public.protect_social_record_identity()
+returns trigger language plpgsql
+as $$
+begin
+  if tg_table_name='friend_connections' then
+    if new.sender_id is distinct from old.sender_id
+       or new.recipient_id is distinct from old.recipient_id
+       or new.created_at is distinct from old.created_at then
+      raise exception 'Friend request participants and creation time cannot be changed.';
+    end if;
+    if old.status <> 'pending' or new.status not in ('accepted','declined') then
+      raise exception 'Only a pending request can be accepted or declined.';
+    end if;
+  elsif tg_table_name='friend_reminders' then
+    if new.sender_id is distinct from old.sender_id
+       or new.recipient_id is distinct from old.recipient_id
+       or new.message is distinct from old.message
+       or new.created_at is distinct from old.created_at then
+      raise exception 'Reminder details cannot be changed.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists protect_friend_connection_identity on public.friend_connections;
+create trigger protect_friend_connection_identity before update on public.friend_connections
+for each row execute procedure public.protect_social_record_identity();
+
+drop trigger if exists protect_friend_reminder_identity on public.friend_reminders;
+create trigger protect_friend_reminder_identity before update on public.friend_reminders
+for each row execute procedure public.protect_social_record_identity();
