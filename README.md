@@ -33,11 +33,11 @@ The meaning quiz uses the OpenAI API from a server-side Vercel function at `/api
 
 Never put the key in frontend code, a `VITE_*` variable, or a committed file. Generated questions can still make mistakes; compare answers with the verse.
 
-## Not implemented yet
+## Accounts, cloud sync, and friends
 
-- Account registration/login and cloud-synced progress.
-- Friend profiles, friend requests, and in-app reminders.
-- Automated tests and complete end-to-end verification.
+Account registration/login, cloud progress sync, friend search/requests, and in-app reading reminders are implemented using Supabase. Follow [SUPABASE-SETUP.md](./SUPABASE-SETUP.md) and run [supabase/schema.sql](./supabase/schema.sql) before enabling these features. Friend reminders have a server-enforced 12-hour cooldown. There is no direct messaging, public email, or location sharing.
+
+Automated tests and complete end-to-end verification remain outstanding.
 
 ## Data and privacy
 
