@@ -35,3 +35,15 @@ export function replaceLocalProgress(progress) {
   localStorage.setItem(KEY, JSON.stringify(safe));
   return safe;
 }
+
+export function mergeProgress(localProgress, cloudProgress) {
+  const local = localProgress && typeof localProgress === "object" ? localProgress : { days: [], places: {} };
+  const cloud = cloudProgress && typeof cloudProgress === "object" ? cloudProgress : { days: [], places: {} };
+  const days = [...new Set([...(local.days || []), ...(cloud.days || [])])].sort();
+  const places = { ...(local.places || {}) };
+  for (const [key, cloudPlace] of Object.entries(cloud.places || {})) {
+    const localPlace = places[key];
+    if (!localPlace || new Date(cloudPlace.updatedAt || 0) >= new Date(localPlace.updatedAt || 0)) places[key] = cloudPlace;
+  }
+  return { days, places };
+}
