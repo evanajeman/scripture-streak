@@ -141,8 +141,10 @@ export default function App() {
     setSavedSelection(verses);
     setQuizLoading(true); setQuizError(""); setQuiz([]); setAnswers({}); setQuizComplete(false); setQuizPassed(false);
     try {
+      if (!session?.access_token) throw new Error("Sign in to generate a meaning quiz. Your selected verses are still available when you return.");
       const response = await fetch("/api/quiz", {
-        method:"POST", headers:{"Content-Type":"application/json"},
+        method:"POST",
+        headers:{"Content-Type":"application/json","Authorization":`Bearer ${session.access_token}`},
         body:JSON.stringify({ reference, collection:collection.name, verses:chosen })
       });
       const data = await response.json();
