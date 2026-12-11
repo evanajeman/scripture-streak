@@ -6,35 +6,43 @@ An independent React + Vite scripture-reading app.
 
 1. Install Node.js 20 or newer.
 2. Clone this repository.
-3. Run:
+3. Run `npm install`, then `npm run dev`.
 
-```bash
-npm install
-npm run dev
-```
-
-To create a production build, run `npm run build`.
+For the quiz API locally, run `npx vercel dev` after adding `OPENAI_API_KEY`
+to a local `.env` file. Do not commit that file. Build the frontend with
+`npm run build`.
 
 ## Current implementation
 
 - Home screen with current streak and total reading days.
 - Book of Mormon, Old Testament, and New Testament book catalogs.
-- Chapter navigation and verse selection.
-- Local reading-place storage and daily streak tracking in the current browser.
+- Four-verse reading sections and verse selection (up to four verses).
+- Book of Mormon 1920 edition chapter text loaded from the Book of Mormon Editions Project, sourced from BYU OpenScripture.
 - King James Version chapter text loaded from bible-api.com.
+- Meaning-based multiple-choice quiz: one question per selected verse, four options, explanations, scoring, and retry of missed questions.
+- Browser-local reading place and daily streak tracking.
+
+## Configure quiz generation
+
+The meaning quiz uses the OpenAI API from a server-side Vercel function at `/api/quiz`.
+
+1. Create an API key with an adult's help if needed.
+2. Add `OPENAI_API_KEY` to Vercel's **server-side** Environment Variables.
+3. Optionally set `OPENAI_MODEL` (defaults to `gpt-4o-mini`).
+4. Redeploy.
+
+Never put the key in frontend code, a `VITE_*` variable, or a committed file. Generated questions can still make mistakes; compare answers with the verse.
 
 ## Not implemented yet
 
-This is the first independent code foundation, not a complete recreation of every feature from the original Base44 app. The following work remains:
-
-- Connect the public-domain 1920 Book of Mormon verse dataset.
-- Add the meaning-based quiz and pass/retry flow.
-- Add secure account registration/login and cloud-synced progress.
-- Add friend profiles, requests, and in-app reminders.
-- Add tests and verify the complete reading flow.
-
-No API secrets are included. Any future AI quiz integration must call its provider from a server-side endpoint and keep its API key out of the browser.
+- Account registration/login and cloud-synced progress.
+- Friend profiles, friend requests, and in-app reminders.
+- Automated tests and complete end-to-end verification.
 
 ## Data and privacy
 
-Until account sync is implemented, reading progress is stored only in this browser's local storage. Clearing browser data can erase it. The app does not currently provide friend features, server-side accounts, or cross-device sync.
+Until account sync is implemented, reading progress is stored only in this browser's local storage. Clearing browser data can erase it. No account system or friend features are active yet.
+
+## Scripture data attribution
+
+See [SCRIPTURE-DATA.md](./SCRIPTURE-DATA.md). The Book of Mormon 1920 text is fetched from the upstream Book of Mormon Editions Project, which credits BYU OpenScripture. The KJV text is fetched from bible-api.com.
