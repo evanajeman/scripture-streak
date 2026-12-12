@@ -64,7 +64,7 @@ export function getBuiltInQuestion(reference, verse, chapterVerses = []) {
   if (!selected?.text) return null;
 
   const phrase = text => {
-    const words = String(text).replace(/[“”"]/g, "").trim().split(/\\s+/).filter(Boolean);
+    const words = String(text).replace(/[“”"]/g, "").trim().split(/\s+/).filter(Boolean);
     return words.slice(0, Math.min(7, words.length)).join(" ").replace(/[.,;:!?]+$/, "");
   };
   const correct = phrase(selected.text);
