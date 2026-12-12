@@ -4,6 +4,7 @@ import AccountPanel from "./components/AccountPanel";
 import { supabase } from "./lib/supabase";
 import { collections, chapterCount } from "./data/catalog";
 import { getStreak, loadProgress, markRead, savePlace, mergeProgress } from "./lib/progress";
+import { getBuiltInQuestion } from "./data/quizBank";
 
 const BOM_DATA = "https://raw.githubusercontent.com/jonnyjackson26/bom-editions/main/public/data/en/1920";
 const slug = name => name.toLowerCase().replaceAll(" ", "-");
@@ -127,16 +128,15 @@ export default function App() {
     setSavedSelection(verses);
     setQuizLoading(true); setQuizError(""); setQuiz([]); setAnswers({}); setQuizComplete(false); setQuizPassed(false);
     try {
-      if (!session?.access_token) throw new Error("Sign in to generate a meaning quiz. Your selected verses are still available when you return.");
-      const response = await fetch("/api/quiz", {
-        method:"POST",
-        headers:{"Content-Type":"application/json","Authorization":`Bearer ${session.access_token}`},
-        body:JSON.stringify({ reference, collection:collection.name, verses:chosen })
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Quiz generation failed.");
-      if (!Array.isArray(data.questions) || data.questions.length !== chosen.length) throw new Error("The quiz response was incomplete. Try again.");
-      setQuiz(data.questions); setScreen("quiz");
+      if (collectionId !== "book-of-mormon") {
+        throw new Error("The free question bank is being built for the Book of Mormon first.");
+      }
+      const questions = chosen.map(v => getBuiltInQuestion(reference, v.verse));
+      const missing = chosen.filter((v, i) => !questions[i]);
+      if (missing.length) {
+        throw new Error(`The question bank does not cover ${missing.map(v => `${reference}:${v.verse}`).join(", ")} yet. Try one of the supported verses: 1 Nephi 3:7, 2 Nephi 2:25, 2 Nephi 2:27, Mosiah 2:17, Alma 32:21, Alma 37:6, Ether 12:27, or Moroni 10:4–5.`);
+      }
+      setQuiz(questions); setScreen("quiz");
     } catch (e) { setQuizError(e.message || "Could not create the quiz."); }
     finally { setQuizLoading(false); }
   }
@@ -201,7 +201,7 @@ export default function App() {
           {error && <div className="empty-state"><BookOpen size={25}/><b>Scripture text unavailable</b><p>{error}</p></div>}
           {!loading && !error && visibleVerses.map(v=><button key={v.verse} className={`verse-row ${selected.has(v.verse) ? "selected" : ""}`} onClick={() => toggleVerse(v.verse)}><span className="verse-number">{v.verse}</span><span>{v.text.trim()}</span>{selected.has(v.verse) && <CheckCircle2 className="verse-check" size={18}/>}</button>)}
           {!loading && !error && chapterText.length > 0 && <div className="reader-footer"><span>{verses.length}/4 selected</span><button className="primary" onClick={startQuiz} disabled={!verses.length || quizLoading}>{quizLoading ? "Making quiz…" : <>Save my place & quiz <Sparkles size={16}/></>}</button></div>}
-          {quizError && <div className="error-notice">{quizError}<p>Quiz generation needs an OpenAI API key configured on the server. See README setup instructions.</p></div>}
+          {quizError && <div className="error-notice">{quizError}<p>This quiz uses the free built-in question bank. More verses will be added over time.</p></div>}
           {notice && <div className="notice">{notice}</div>}
         </div>
         <div className="chunk-nav"><button className="secondary" disabled={chunkStart===1} onClick={() => {setChunkStart(Math.max(1,chunkStart-4));setVerses([]);}}><ChevronLeft size={17}/> Previous section</button><button className="secondary" disabled={!hasNextChunk} onClick={() => {setChunkStart(nextStart);setVerses([]);}}>Next section <ChevronRight size={17}/></button></div>
