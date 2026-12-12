@@ -55,8 +55,41 @@ const BANK = {
   }
 };
 
-export function getBuiltInQuestion(reference, verse) {
-  const item = BANK[`${reference}:${verse}`];
-  if (!item) return null;
-  return { ...item, verseReference: `${reference}:${verse}` };
+export function getBuiltInQuestion(reference, verse, chapterVerses = []) {
+  const key = `${reference}:${verse}`;
+  const item = BANK[key];
+  if (item) return { ...item, verseReference: key };
+
+  const selected = chapterVerses.find(v => Number(v.verse) === Number(verse));
+  if (!selected?.text) return null;
+
+  const phrase = text => {
+    const words = String(text).replace(/[“”"]/g, "").trim().split(/\\s+/).filter(Boolean);
+    return words.slice(0, Math.min(7, words.length)).join(" ").replace(/[.,;:!?]+$/, "");
+  };
+  const correct = phrase(selected.text);
+  const alternatives = chapterVerses
+    .filter(v => Number(v.verse) !== Number(verse) && v.text)
+    .map(v => phrase(v.text))
+    .filter((value, index, all) => value && value.toLowerCase() !== correct.toLowerCase() && all.findIndex(x => x.toLowerCase() === value.toLowerCase()) === index);
+  if (!correct || alternatives.length < 3) return null;
+
+  const seed = [...key].reduce((total, char) => (total * 31 + char.charCodeAt(0)) >>> 0, 7);
+  const chosen = alternatives
+    .map((value, index) => ({ value, rank: ((seed + index * 2654435761) >>> 0) }))
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, 3)
+    .map(item => item.value);
+  const options = [...chosen, correct]
+    .map((value, index) => ({ value, rank: ((seed ^ (index * 2246822519)) >>> 0) }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(item => item.value);
+  return {
+    question: `Which phrase appears in ${key}?`,
+    options,
+    correctIndex: options.indexOf(correct),
+    explanation: `The correct phrase comes from ${key}. Read the verse again and notice how its wording supports its message.`,
+    verseReference: key,
+    questionType: "verse-recognition"
+  };
 }
