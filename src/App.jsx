@@ -131,10 +131,10 @@ export default function App() {
       if (collectionId !== "book-of-mormon") {
         throw new Error("The free question bank is being built for the Book of Mormon first.");
       }
-      const questions = chosen.map(v => getBuiltInQuestion(reference, v.verse));
+      const questions = chosen.map(v => getBuiltInQuestion(reference, v.verse, chapterText));
       const missing = chosen.filter((v, i) => !questions[i]);
       if (missing.length) {
-        throw new Error(`The question bank does not cover ${missing.map(v => `${reference}:${v.verse}`).join(", ")} yet. Try one of the supported verses: 1 Nephi 3:7, 2 Nephi 2:25, 2 Nephi 2:27, Mosiah 2:17, Alma 32:21, Alma 37:6, Ether 12:27, or Moroni 10:4–5.`);
+        throw new Error(`Could not build a question for ${missing.map(v => `${reference}:${v.verse}`).join(", ")}. Try selecting a different verse.`);
       }
       setQuiz(questions); setScreen("quiz");
     } catch (e) { setQuizError(e.message || "Could not create the quiz."); }
@@ -201,7 +201,7 @@ export default function App() {
           {error && <div className="empty-state"><BookOpen size={25}/><b>Scripture text unavailable</b><p>{error}</p></div>}
           {!loading && !error && visibleVerses.map(v=><button key={v.verse} className={`verse-row ${selected.has(v.verse) ? "selected" : ""}`} onClick={() => toggleVerse(v.verse)}><span className="verse-number">{v.verse}</span><span>{v.text.trim()}</span>{selected.has(v.verse) && <CheckCircle2 className="verse-check" size={18}/>}</button>)}
           {!loading && !error && chapterText.length > 0 && <div className="reader-footer"><span>{verses.length}/4 selected</span><button className="primary" onClick={startQuiz} disabled={!verses.length || quizLoading}>{quizLoading ? "Making quiz…" : <>Save my place & quiz <Sparkles size={16}/></>}</button></div>}
-          {quizError && <div className="error-notice">{quizError}<p>This quiz uses the free built-in question bank. More verses will be added over time.</p></div>}
+          {quizError && <div className="error-notice">{quizError}<p>This quiz uses free questions built from the scripture text. Selected key verses also have hand-written meaning questions.</p></div>}
           {notice && <div className="notice">{notice}</div>}
         </div>
         <div className="chunk-nav"><button className="secondary" disabled={chunkStart===1} onClick={() => {setChunkStart(Math.max(1,chunkStart-4));setVerses([]);}}><ChevronLeft size={17}/> Previous section</button><button className="secondary" disabled={!hasNextChunk} onClick={() => {setChunkStart(nextStart);setVerses([]);}}>Next section <ChevronRight size={17}/></button></div>
