@@ -12,6 +12,7 @@ const slug = name => name.toLowerCase().replaceAll(" ", "-");
 export default function App() {
   const [progress, setProgress] = useState(loadProgress);
   const [session, setSession] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
   const [screen, setScreen] = useState("home");
   const [collectionId, setCollectionId] = useState("book-of-mormon");
@@ -34,9 +35,15 @@ export default function App() {
   useEffect(() => {
     if (!supabase) { setCloudReady(false); return; }
     let active = true;
-    supabase.auth.getSession().then(({data}) => { if (active) setSession(data.session); });
+    supabase.auth.getSession().then(({data, error}) => {
+      if (!active) return;
+      if (error) console.error("Could not restore sign-in session:", error.message);
+      setSession(data.session);
+      setAuthReady(true);
+    });
     const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,next) => {
       setSession(next);
+      setAuthReady(true);
       if (!next) setCloudReady(false);
     });
     return () => { active=false; subscription.unsubscribe(); };
@@ -177,7 +184,7 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar">
       <button className="brand" onClick={() => {clearQuiz();setScreen("home");}}><span className="brand-mark"><BookOpen size={21}/></span><span>Scripture <b>Streak</b></span></button>
-      <div className="top-actions"><div className="streak-pill"><Flame size={18} fill="currentColor"/><b>{streak}</b><span>day streak</span></div><button className="top-action" onClick={() => setScreen("account")}><Users size={16}/> Friends</button><button className="top-action" onClick={() => setScreen("account")}><UserRound size={16}/> {session ? "Account" : "Sign in"}</button></div>
+      <div className="top-actions"><div className="streak-pill"><Flame size={18} fill="currentColor"/><b>{streak}</b><span>day streak</span></div><button className="top-action" onClick={() => setScreen("account")}><Users size={16}/> Friends</button><button className="top-action" onClick={() => setScreen("account")}><UserRound size={16}/> {!authReady ? "Loading…" : session ? "Account" : "Sign in"}</button></div>
     </header>
     <main>
       {screen === "account" && <AccountPanel onClose={() => setScreen("home")} onSession={next => { setSession(next); if (!next) setCloudReady(false); else setCloudReady(false); }} />}
